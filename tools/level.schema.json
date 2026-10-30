@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fire-risk-mirror:level:1",
+  "title": "Waldbrandgefahrenstufe, Schema 1",
+  "description": "Eingefrorener Vertrag zwischen Spiegel und Client. Aenderungen an diesem Dokument sind Schema-Aenderungen: ein neues Pflichtfeld oder ein geaenderter Typ verlangt schemaVersion 2, weil ausgelieferte Clients den alten Stand weiterlesen.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "validUntil",
+    "source",
+    "dataUrl",
+    "sourceSha256",
+    "extractSha256",
+    "region",
+    "level",
+    "label"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "validUntil": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Nach diesem Zeitpunkt darf der Client keine Aussage ueber die Stufe mehr treffen (Status = unbekannt)."
+    },
+    "source": {
+      "type": "string",
+      "format": "uri"
+    },
+    "dataUrl": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL der Antwort, aus der die Stufe gelesen wurde: die Seite selbst (data-stufe) oder der Kartendienst, den die Seite abfragt."
+    },
+    "sourceSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 der Antwort unter dataUrl (Bytes wie empfangen). Wer dataUrl selbst abruft, kann vergleichen; die Antwort wird nicht mitveroeffentlicht."
+    },
+    "extractSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 des Quell-Extrakts (level-source.txt): die eine Rohzeile, aus der die Stufe stammt."
+    },
+    "region": {
+      "const": "Nationalpark Harz"
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "description": "Waldbrandgefahrenstufe 1 (sehr geringe Gefahr) bis 5 (sehr hohe Gefahr)."
+    },
+    "label": {
+      "type": "string",
+      "enum": [
+        "sehr geringe Gefahr",
+        "geringe Gefahr",
+        "mittlere Gefahr",
+        "hohe Gefahr",
+        "sehr hohe Gefahr"
+      ],
+      "description": "Bezeichnung zur Stufe; das Schema erzwingt die Paarung (1 = sehr geringe Gefahr … 5 = sehr hohe Gefahr)."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "level": {
+            "const": 1
+          }
+        },
+        "required": [
+          "level"
+        ]
+      },
+      "then": {
+        "properties": {
+          "label": {
+            "const": "sehr geringe Gefahr"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "level": {
+            "const": 2
+          }
+        },
+        "required": [
+          "level"
+        ]
+      },
+      "then": {
+        "properties": {
+          "label": {
+            "const": "geringe Gefahr"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "level": {
+            "const": 3
+          }
+        },
+        "required": [
+          "level"
+        ]
+      },
+      "then": {
+        "properties": {
+          "label": {
+            "const": "mittlere Gefahr"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "level": {
+            "const": 4
+          }
+        },
+        "required": [
+          "level"
+        ]
+      },
+      "then": {
+        "properties": {
+          "label": {
+            "const": "hohe Gefahr"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "level": {
+            "const": 5
+          }
+        },
+        "required": [
+          "level"
+        ]
+      },
+      "then": {
+        "properties": {
+          "label": {
+            "const": "sehr hohe Gefahr"
+          }
+        }
+      }
+    }
+  ]
+}

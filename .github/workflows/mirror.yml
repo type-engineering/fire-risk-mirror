@@ -1,0 +1,193 @@
+# Täglicher Spiegellauf: Stufe ernten → signieren → prüfen → committen.
+#
+# Fail-closed an jeder Stelle. Der gefährlichste Fehler dieses Feeds ist nicht
+# der Abbruch, sondern der falsche Wert: "Stufe 1" liest sich wie "keine
+# Gefahr". Deshalb bricht jeder Schritt lieber ab und lässt den letzten guten
+# Stand im Repo stehen, als etwas Halbes zu veröffentlichen.
+
+name: mirror
+
+on:
+  # GitHub garantiert für `schedule` weder Zeitpunkt noch Ausführung; die
+  # Termine starten regelmäßig Stunden zu spät. Pünktlich ist nur
+  # `workflow_dispatch`, deshalb wird der Lauf von zwei unabhängigen Stellen
+  # außerhalb von GitHub angestoßen: cron-job.org (05:11 UTC) und ein
+  # Cloudflare Worker (05:19 UTC, tools/trigger/). Jeder mit eigenem
+  # fine-grained PAT (nur dieses Repo, Actions: read/write) — fällt einer weg,
+  # greift der andere. Die Termine hier sind nur das Netz darunter. Der erste
+  # erfolgreiche Lauf des Tages zählt, alle weiteren enden an der Tagessperre.
+  # Einrichtung und Fehlersuche: tools/trigger/README.md.
+  schedule:
+    - cron: "27 5 * * *"
+    - cron: "57 6 * * *"
+    - cron: "27 9 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Auch laufen, wenn heute schon ein Stand ausgeliefert wurde"
+        type: boolean
+        default: false
+
+# Zwei gleichzeitige Läufe würden sich beim Push gegenseitig überschreiben.
+concurrency:
+  group: mirror
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  # Jeder Lauf erzeugt ein neues generatedAt und damit einen Commit. Ohne
+  # Sperre gäbe es pro Auslöser einen "Stand"-Commit am selben Tag.
+  tagessperre:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      erledigt: ${{ steps.pruefen.outputs.erledigt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: level.json
+          sparse-checkout-cone-mode: false
+
+      - name: Heute schon ausgeliefert?
+        id: pruefen
+        env:
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          heute = datetime.now(timezone.utc).date()
+          try:
+              stand = datetime.fromisoformat(
+                  json.load(open("level.json", encoding="utf-8"))["generatedAt"]
+              ).astimezone(timezone.utc).date()
+          except (OSError, ValueError, KeyError) as e:
+              print(f"::warning::Veröffentlichter Stand nicht lesbar ({e}) — Lauf wird durchgeführt.")
+              stand = None
+          erledigt = stand == heute and os.environ["FORCE"] != "true"
+          print(f"Veröffentlichter Stand: {stand}, heute: {heute}, erledigt: {erledigt}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"erledigt={'true' if erledigt else 'false'}\n")
+          PY
+
+  mirror:
+    needs: tagessperre
+    if: needs.tagessperre.outputs.erledigt != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+
+      - name: Abhängigkeiten
+        run: python -m pip install --disable-pip-version-check -r tools/requirements.txt
+
+      # Ohne Schlüssel wird nicht veröffentlicht. Diese Prüfung steht vor dem
+      # Abruf, damit der Lauf nicht erst die Quelle belastet und dann scheitert.
+      - name: Schlüssel vorhanden?
+        env:
+          SIGNING_KEY_PEM: ${{ secrets.SIGNING_KEY_PEM }}
+        run: |
+          if [ -z "${SIGNING_KEY_PEM}" ]; then
+            echo "::error::Secret SIGNING_KEY_PEM fehlt — unsigniert wird nicht ausgeliefert."
+            exit 1
+          fi
+          if ! grep -vE '^[[:space:]]*#' KEYS | grep -q '[^[:space:]]'; then
+            echo "::error::KEYS enthält keinen öffentlichen Schlüssel — ohne Vertrauensanker ist die Auslieferung wertlos."
+            exit 1
+          fi
+
+      # Gate vor dem Netz: ein beschädigter Ernter soll gar nicht erst die
+      # Gelegenheit bekommen, die veröffentlichte Stufe zu überschreiben.
+      - name: Regressionstest
+        run: python tools/test_harvest.py
+
+      # harvest.py bricht selbst ab (Exit ≠ 0), wenn der Wert keine Stufe 1…5
+      # ist oder die Kachel fehlt. Die Datei wird dann nicht überschrieben.
+      - name: Ernten
+        run: python tools/harvest.py --out level.json --source-out level-source.txt
+
+      # Letzte Reißleine: Die Datei muss eine Stufe 1…5 enthalten.
+      - name: Stufe plausibel?
+        run: |
+          python - <<'PY'
+          import json, sys
+          stufe = json.load(open("level.json", encoding="utf-8")).get("level")
+          if not (isinstance(stufe, int) and not isinstance(stufe, bool) and 1 <= stufe <= 5):
+              print(f"::error::Stufe {stufe!r} ist keine Zahl 1…5. Der letzte gute Stand bleibt stehen.")
+              sys.exit(1)
+          print(f"Stufe {stufe} geerntet.")
+          PY
+
+      - name: Signieren
+        env:
+          SIGNING_KEY_PEM: ${{ secrets.SIGNING_KEY_PEM }}
+        run: |
+          python tools/sign.py --payload level.json --out level.signed.json \
+                               --key-id k1 --key-env SIGNING_KEY_PEM
+
+      # Derselbe Lauf, den jeder Außenstehende machen kann. Scheitert er, ist
+      # der Stand fehlerhaft und wird nicht committet.
+      - name: Selbst prüfen
+        run: |
+          python tools/verify.py --envelope level.signed.json --keys KEYS \
+                                 --expect-json level.json --source level-source.txt
+
+      - name: Committen, falls verändert
+        run: |
+          # Erst überhaupt vorhanden? Ein Lauf, der nichts geschrieben hat,
+          # darf nicht als Erfolg enden.
+          for f in level.json level.signed.json level-source.txt; do
+            if [ ! -s "$f" ]; then
+              echo "::error::$f fehlt oder ist leer — es wurde nichts ausgeliefert."
+              exit 1
+            fi
+          done
+          # Vergleich gegen HEAD über den Index: `git diff` allein sieht
+          # unverfolgte Dateien nicht.
+          git add -- level.json level.signed.json level-source.txt
+          if git diff --cached --quiet -- level.json level.signed.json level-source.txt; then
+            echo "Unverändert — kein Commit."
+            exit 0
+          fi
+          git config user.name  "mirror"
+          git config user.email "type.engineering@posteo.de"
+          git commit -m "Stand $(date -u +%Y-%m-%d)"
+          git push
+
+  # Totmannschalter: healthchecks.io erwartet täglich ein "ok". Bleibt es aus,
+  # alarmiert der Dienst von außen. Ein Lauf, der gar nicht startet, kann sich
+  # selbst nicht melden.
+  melden:
+    needs: [tagessperre, mirror]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Healthcheck
+        env:
+          PING_URL: ${{ secrets.HEALTHCHECK_PING_URL }}
+          SPERRE: ${{ needs.tagessperre.result }}
+          ERLEDIGT: ${{ needs.tagessperre.outputs.erledigt }}
+          MIRROR: ${{ needs.mirror.result }}
+        run: |
+          if [ -z "${PING_URL}" ]; then
+            echo "::warning::Secret HEALTHCHECK_PING_URL fehlt — ein ausbleibender Tagesstand fiele niemandem auf."
+            exit 0
+          fi
+          if [ "$SPERRE" = success ] && { [ "$MIRROR" = success ] || { [ "$MIRROR" = skipped ] && [ "$ERLEDIGT" = true ]; }; }; then
+            ziel="$PING_URL"; meldung=ok
+          else
+            ziel="$PING_URL/fail"; meldung=fail
+          fi
+          echo "tagessperre=$SPERRE mirror=$MIRROR → $meldung"
+          curl -fsS -m 10 --retry 5 -o /dev/null "$ziel" \
+            || echo "::warning::healthchecks.io nicht erreichbar."

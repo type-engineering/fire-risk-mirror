@@ -1,0 +1,15 @@
+# Öffentliche Schlüssel dieses Feeds
+#
+# Format je Zeile: <keyId> <64 Hex-Zeichen>   ("#" leitet einen Kommentar ein)
+#
+# Diese Datei ist ein Vertrauensanker. Sie ist versioniert, das Datum ihrer
+# Einträge steht damit öffentlich in der Commit-Historie.
+#
+# Prüfen:  python3 tools/verify.py --envelope level.signed.json --keys KEYS
+#
+# Fingerabdrücke (sha256 der 32 öffentlichen Bytes, erste 16 Hex):
+#   k1  5dfad9fe86250292
+#   k2  b505ac945be3ad02
+
+k1 9fdac6e06a32399fc23a202e90679680492cf19ec79fe98a376afdce92c3fbe7   # aktiv, signiert täglich, Epoche 1
+k2 c1303df0b7f18fa54f8b8d73e54d8667548e75ba427115df8a5644d178299234   # Reserve, nie in der CI, Epoche 2
