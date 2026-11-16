@@ -1,19 +1,15 @@
-"""Signierter Umschlag: Nutzdaten + Ed25519-Signatur in EINEM Dokument.
+"""Signierter Umschlag: Nutzdaten + Ed25519-Signatur in einem Dokument.
 
 Warum ein Umschlag und keine `.sig`-Beidatei: Bei zwei Abrufen
 kann dazwischen veröffentlicht werden. Der Client hält dann neue Nutzdaten
 mit alter Signatur in der Hand und verwirft einen gültigen Stand — oder,
-schlimmer, jemand serviert ihm absichtlich ein zerrissenes Paar. Ein Abruf, ein
-Dokument, eine Entscheidung.
+schlimmer, jemand serviert ihm absichtlich ein zerrissenes Paar. 
 
-Signiert werden die **rohen Bytes** von `level.json`, nicht deren
-Base64-Darstellung. Damit gilt die Prüfkette, die jeder nachgehen kann:
+Signiert werden die **raw Bytes** von `level.json`, nicht deren
+Base64-Darstellung. Damit gilt die Prüfkette:
 
     base64decode(envelope.payload) == bytes(level.json)   # Byte für Byte
     ed25519_verify(pubkey[keyId], envelope.sig, jene Bytes)
-
-Kein CA, kein OCSP, keine Ablaufdaten. Ein Schlüsselpaar, dessen öffentlicher
-Teil im Client-Binary liegt — und ein Reserveschlüssel daneben.
 
 **`keyEpoch` ist der Widerruf.** Ein zweiter Schlüssel im Binary allein
 widerruft nichts: die App vertraut dann eben beiden, und wer K1 gestohlen hat,
@@ -23,9 +19,9 @@ gesehen hat, und weist danach jede niedrigere ab. Sobald ein Gerät einmal
 einen K2-Stand gesehen hat, ist K1 für dieses Gerät tot — ohne App-Update,
 ohne Widerrufsserver.
 
-Die Grenze davon, ehrlich benannt: ein Gerät, das den K2-Stand nie zu sehen
+Die Grenze davon: ein Gerät, das den K2-Stand nie zu sehen
 bekommt (weil ein Angreifer das Netz kontrolliert), bleibt bei K1. Gegen einen
-dauerhaften Netzangreifer hilft nur das App-Update. Gegen den realistischen
+dauerhaften Netzangreifer hilft nur ein App-Update. Gegen den realistischen
 Fall — gestohlener Schlüssel, Angreifer kann nicht jedes Gerät dauerhaft vom
 Netz trennen — wirkt die Epoche sofort.
 """
