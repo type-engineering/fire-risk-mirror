@@ -1,9 +1,9 @@
 # Auslöser für den Tageslauf
 
-GitHubs `schedule` startet regelmäßig 4–5 Stunden zu spät.
-Pünktlich ist nur `workflow_dispatch` — also wird der Lauf von
-außen angestoßen, und zwar von zwei voneinander unabhängigen Stellen. Die
-Tagessperre in `mirror.yml` stellt sicher, dass nur ein Stand pro Tag
+GitHubs `schedule` startet in der Praxis häufig zu spät.
+Also wird der Lauf von außen angestoßen, und zwar von zwei 
+voneinander unabhängigen Stellen. 
+Die Tagessperre in `mirror.yml` stellt sicher, dass nur ein Stand pro Tag
 erfasst wird.
 
 | Auslöser | Zeit (UTC) | Rolle |
@@ -13,14 +13,13 @@ erfasst wird.
 | GitHub `schedule` | 05:27, 06:57, 09:27 | Netz darunter, meist verspätet |
 | healthchecks.io | Frist 06:04 | Alarm, wenn bis dahin kein Stand vorliegt |
 
-Alle Schritte unten sind außerhalb des Repos einzurichten. Ohne sie läuft der
+Alle Schritte unten sind außerhalb des Repos eingerichtet. Ohne sie läuft der
 Workflow nur nach dem unzuverlässigen GitHub-`schedule`.
 
 ## Personal Access Token für die externen Trigger
 
 Zwei „fine-grained" Personal Access Token (PAT) — ein widerrufener Token führt
-dann nicht zum Ausfall beider externer Trigger. Die PATs des def-mirror
-gelten nur für dessen Repo und können hier nicht wiederverwendet werden.
+dann nicht zum Ausfall beider externer Trigger.
 
 - *Resource owner*: `type-engineering`
 - *Repository access*: nur `fire-risk-mirror`
