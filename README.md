@@ -1,11 +1,10 @@
 # fire-risk-mirror
 
-Ein täglich gespiegelter, **signierter** Datensatz: die aktuelle
-Waldbrandgefahrenstufe (1–5) für den Nationalpark Harz, eingestuft von der
+Ein täglich gespiegelter, **signierter** Datensatz, welcher die aktuelle
+Waldbrandgefahrenstufe (1–5) für den Nationalpark Harz liefert, eingestuft von der
 Nationalparkverwaltung und hier als eine einzige Zahl pro Tag geteilt.
 
-Wie beim [def-mirror](https://github.com/type-engineering/def-mirror) ist der
-Zweck die **Nachvollziehbarkeit**: Jeder ausgelieferte Stand liegt als datierter
+Der Zweck dieses Repositories ist die **Nachvollziehbarkeit** der Daten: Jeder ausgelieferte Stand liegt als datierter
 Commit vor, zusammen mit der Signatur und dem Rohwert, aus dem er entstanden ist.
 
 ## Artefakte
@@ -79,8 +78,8 @@ Maschinenlesbar: `tools/level.schema.json` (JSON Schema 2020-12).
 
 ## Quelle und Methode
 
-Die Seite zeigt die Stufe in einer Kachel (`#feuerkachel`). Der Ernter geht in
-derselben Reihenfolge vor wie die Seite selbst:
+Die Seite zeigt die Stufe in einer Kachel (`#feuerkachel`). Die Daten werden in
+der gleichen Reihenfolge geschrieben wie auf der Seite selbst:
 
 1. Steht im HTML ein Wert in `data-stufe`, wird er übernommen.
 2. Sonst wird der Kartendienst abgefragt, den die Seite für die Kachel nutzt
@@ -94,14 +93,10 @@ aussehen.
 Die Seite und, falls nötig, der Kartendienst werden **einmal täglich** abgerufen. Wiederholt wird nur bei
 vorübergehenden Fehlern (Verbindung, 5xx, 429), nicht bei 4xx.
 
-## Einrichtung (einmalig)
-
-Die privaten Schlüssel entstehen von Hand und offline. Sie gehören in kein
-Repository. Dieses Feed hat **eigene** Schlüssel, die des def-mirror werden
-nicht wiederverwendet: Jeder Feed hat seinen eigenen Vertrauensanker.
+## Admin-Einrichtung
 
 ```bash
-# 1. Auf dem eigenen Rechner, nicht im Repo. Aktiv (k1) und Reserve (k2):
+# 1. Schlüssel anlegen: Aktiv (k1) und Reserve (k2):
 openssl genpkey -algorithm ed25519 -out ~/keys/fire-risk-k1.pem
 openssl genpkey -algorithm ed25519 -out ~/keys/fire-risk-k2.pem
 
@@ -113,7 +108,7 @@ openssl genpkey -algorithm ed25519 -out ~/keys/fire-risk-k2.pem
 #    (Settings → Secrets and variables → Actions). k2 kommt in keine CI.
 #    Optional: HEALTHCHECK_PING_URL für den Totmannschalter.
 
-# 4. Beide Schlüssel sichern (Seed auf Papier, mit Rückspiel-Probe):
+# 4. Beide Schlüssel sichern:
 .venv/bin/python tools/keybackup.py export --key ~/keys/fire-risk-k1.pem --key-id k1
 
 # 5. KEYS committen, dann einmal von Hand: Actions → validate → Run workflow
