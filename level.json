@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-10T00:15:58+00:00",
-  "validUntil": "2026-12-12T00:15:58+00:00",
+  "generatedAt": "2026-12-11T02:48:01+00:00",
+  "validUntil": "2026-12-13T02:48:01+00:00",
   "source": "https://www.nationalpark-harz.de/de/waldbrand/",
   "dataUrl": "https://services-eu1.arcgis.com/QfhFJO45CK0rDeLL/ArcGIS/rest/services/waldbrandgefahrenstufen_aktuell/FeatureServer/0/query?f=json&where=melderegion%3D%27Nationalpark%20Harz%27&outFields=gefahrenst&returnGeometry=false",
   "sourceSha256": "b5f3f6f8d63c676c1aedc8b0aad1d6b6eaf7351d4b54d2d0be12b42a42223f29",
